@@ -459,7 +459,7 @@
         <div class="inputs-row">${field(e.id, "kg", "kg")}${field(e.id, "reps", "Wdh.")}</div></div>`).join("");
     EXERCISES.forEach(e => ["kg", "reps"].forEach(k => $(e.id + "_" + k).addEventListener("input", () => $(e.id + "_done").checked = true)));
     $("dateInput").value = today();
-    $("exerciseSelect").innerHTML = EXERCISES.map(e => `<option value="${e.id}">${e.label}</option>`).join("");
+    $("exerciseSelect").innerHTML = `<option value="all">Alle Übungen</option>` + EXERCISES.map(e => `<option value="${e.id}">${e.label}</option>`).join("");
   }
 
   function renderTable() {
@@ -510,6 +510,10 @@
     c.font = "12px system-ui";
 
     const id = $("exerciseSelect").value;
+    const legend = document.querySelector(".legend");
+    legend.style.flexWrap = "wrap";
+    if (id === "all") return drawAll(c, w, h, color, legend);
+    legend.textContent = "Kraftwert aus kg und Wiederholungen";
     const all = entries.filter(e => e.data[id]).map(e => ({ date: e.date, ...bestSet(e.data[id]) }));
     const weighted = all.some(p => Number(p.kg) > 0);
     // Kraftwert nach Epley: mehr Wiederholungen heben den Wert leicht an
@@ -540,6 +544,46 @@
     c.fillStyle = color("--muted"); c.textAlign = "center";
     const every = Math.ceil(points.length / Math.max(1, Math.floor((w - L - R) / 55)));
     points.forEach((p, i) => { if (i % every === 0) c.fillText(niceDate(p.date).slice(0, 6), x(i), h - 8); });
+  }
+
+  // alle Übungen: Veränderung in % seit dem ersten Training, damit sie vergleichbar sind
+  function drawAll(c, w, h, color, legend) {
+    const colors = ["#3b82f6", "#22c55e", "#f59e0b", "#ef4444", "#a855f7", "#06b6d4", "#ec4899"];
+    const series = EXERCISES.map((e, n) => {
+      const all = entries.filter(x => x.data[e.id]).map(x => ({ date: x.date, ...bestSet(x.data[e.id]) }));
+      const weighted = all.some(p => Number(p.kg) > 0);
+      const pts = all.map(p => ({ date: p.date, v: weighted ? p.kg * (1 + p.reps / 30) : Number(p.reps) }))
+        .filter((p, i) => all[i].reps !== "" && p.v > 0);
+      return { label: e.label, col: colors[n], pts: pts.map(p => ({ date: p.date, v: (p.v / pts[0].v - 1) * 100 })) };
+    }).filter(x => x.pts.length);
+    legend.innerHTML = series.map(x => `<span class="legend-item"><span class="dot" style="background:${x.col}"></span>${x.label}</span>`).join("");
+    const dates = [...new Set(series.flatMap(x => x.pts.map(p => p.date)))].sort();
+    if (!dates.length) {
+      c.fillStyle = color("--muted"); c.textAlign = "center";
+      c.fillText("Noch keine Daten.", w / 2, h / 2);
+      return;
+    }
+    const L = 44, R = 16, T = 16, B = 28;
+    const values = series.flatMap(x => x.pts.map(p => p.v));
+    const lo = Math.min(0, ...values) - 3, hi = Math.max(5, ...values) + 3;
+    const x = d => dates.length === 1 ? (L + w - R) / 2 : L + dates.indexOf(d) * (w - L - R) / (dates.length - 1);
+    const y = v => T + (h - T - B) * (1 - (v - lo) / (hi - lo));
+    for (let i = 0; i <= 4; i++) {
+      const v = lo + (hi - lo) * i / 4;
+      c.strokeStyle = color("--grid-line"); c.lineWidth = 1;
+      c.beginPath(); c.moveTo(L, y(v)); c.lineTo(w - R, y(v)); c.stroke();
+      c.fillStyle = color("--muted"); c.textAlign = "right"; c.fillText(Math.round(v) + " %", L - 6, y(v) + 4);
+    }
+    series.forEach(s => {
+      c.strokeStyle = c.fillStyle = s.col; c.lineWidth = 2;
+      c.beginPath();
+      s.pts.forEach((p, i) => i ? c.lineTo(x(p.date), y(p.v)) : c.moveTo(x(p.date), y(p.v)));
+      c.stroke();
+      s.pts.forEach(p => { c.beginPath(); c.arc(x(p.date), y(p.v), 4, 0, 2 * Math.PI); c.fill(); });
+    });
+    c.fillStyle = color("--muted"); c.textAlign = "center";
+    const every = Math.ceil(dates.length / Math.max(1, Math.floor((w - L - R) / 55)));
+    dates.forEach((d, i) => { if (i % every === 0) c.fillText(niceDate(d).slice(0, 6), x(d), h - 8); });
   }
 
   function refresh() { renderTable(); drawChart(); }
