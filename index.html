@@ -1,0 +1,628 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="theme-color" content="#2563eb">
+<title>Krafttraining Tracker</title>
+<style>
+  :root {
+    --bg: #f4f6f8;
+    --card: #ffffff;
+    --box-bg: #f8fafc;
+    --input-bg: #ffffff;
+    --text: #1e293b;
+    --muted: #64748b;
+    --primary: #2563eb;
+    --primary-hover: #1d4ed8;
+    --secondary-bg: #e2e8f0;
+    --secondary-hover: #cbd5e1;
+    --border: #e2e8f0;
+    --grid-line: #e2e8f0;
+    --danger: #dc2626;
+    --danger-hover: #fee2e2;
+    --success: #16a34a;
+  }
+  html.dark, body.dark {
+    --bg: #0f172a;
+    --card: #1e293b;
+    --box-bg: #0f172a;
+    --input-bg: #1e293b;
+    --text: #f1f5f9;
+    --muted: #94a3b8;
+    --primary: #3b82f6;
+    --primary-hover: #2563eb;
+    --secondary-bg: #334155;
+    --secondary-hover: #475569;
+    --border: #334155;
+    --grid-line: #334155;
+    --danger: #f87171;
+    --danger-hover: rgba(248, 113, 113, 0.15);
+    --success: #4ade80;
+  }
+  * {
+    box-sizing: border-box;
+    font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  }
+  body {
+    margin: 0;
+    padding: 16px;
+    background: var(--bg);
+    color: var(--text);
+    transition: background 0.2s, color 0.2s;
+  }
+  .container {
+    max-width: 1100px;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+  }
+  header {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+  }
+  h1 {
+    margin: 0;
+    font-size: 1.5rem;
+  }
+  .subtitle {
+    margin: 4px 0 0 0;
+    font-size: 0.9rem;
+    color: var(--muted);
+  }
+  .header-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 18px;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+    transition: background 0.2s, border-color 0.2s;
+  }
+  .card h2 {
+    margin: 0 0 14px 0;
+    font-size: 1.15rem;
+  }
+  .form-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    gap: 12px;
+  }
+  .exercise-box {
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px;
+    background: var(--box-bg);
+    transition: background 0.2s, border-color 0.2s;
+  }
+  .exercise-box label.title {
+    display: block;
+    font-weight: 600;
+    font-size: 0.9rem;
+    margin-bottom: 8px;
+  }
+  .inputs-row {
+    display: flex;
+    gap: 8px;
+  }
+  .input-group {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+  .input-group span {
+    font-size: 0.75rem;
+    color: var(--muted);
+  }
+  input[type="text"],
+  input[type="number"],
+  select {
+    width: 100%;
+    padding: 8px 10px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    font-size: 0.95rem;
+    background: var(--input-bg);
+    color: var(--text);
+  }
+  input:focus, select:focus {
+    outline: 2px solid var(--primary);
+    border-color: transparent;
+  }
+  .actions {
+    margin-top: 16px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
+  }
+  button {
+    cursor: pointer;
+    border: none;
+    border-radius: 8px;
+    padding: 10px 14px;
+    font-size: 0.9rem;
+    font-weight: 600;
+    transition: background 0.15s, color 0.15s;
+  }
+  .btn-primary {
+    background: var(--primary);
+    color: #fff;
+  }
+  .btn-primary:hover {
+    background: var(--primary-hover);
+  }
+  .btn-secondary {
+    background: var(--secondary-bg);
+    color: var(--text);
+  }
+  .btn-secondary:hover {
+    background: var(--secondary-hover);
+  }
+  .btn-danger {
+    background: transparent;
+    color: var(--danger);
+    padding: 4px 8px;
+    font-size: 0.85rem;
+  }
+  .btn-danger:hover {
+    background: var(--danger-hover);
+  }
+  .table-wrapper {
+    overflow-x: auto;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    min-width: 780px;
+    font-size: 0.9rem;
+  }
+  th, td {
+    padding: 10px 12px;
+    text-align: left;
+    border-bottom: 1px solid var(--border);
+    white-space: nowrap;
+  }
+  th {
+    background: var(--box-bg);
+    font-weight: 600;
+    color: var(--text);
+  }
+  tr:last-child td {
+    border-bottom: none;
+  }
+  tr:hover td {
+    background: var(--box-bg);
+  }
+  .empty-state {
+    text-align: center;
+    padding: 24px;
+    color: var(--muted);
+  }
+  .chart-controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    align-items: center;
+    margin-bottom: 12px;
+  }
+  .chart-controls select {
+    max-width: 240px;
+  }
+  .legend {
+    display: flex;
+    gap: 16px;
+    font-size: 0.85rem;
+    color: var(--muted);
+  }
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    display: inline-block;
+  }
+  canvas {
+    width: 100%;
+    height: 280px;
+    display: block;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--card);
+  }
+  .toast {
+    font-size: 0.85rem;
+    color: var(--success);
+    font-weight: 600;
+    opacity: 0;
+    transition: opacity 0.2s;
+  }
+  .toast.show {
+    opacity: 1;
+  }
+  .storage-warning {
+    display: none;
+    background: #fef3c7;
+    color: #92400e;
+    border: 1px solid #f59e0b;
+    padding: 10px 14px;
+    border-radius: 8px;
+    font-size: 0.85rem;
+  }
+  input, select, #formGrid input[type="number"] { font-size: 16px; }
+  .container { padding-bottom: env(safe-area-inset-bottom); }
+</style>
+</head>
+<body>
+<div class="container">
+  <div id="storageWarning" class="storage-warning">
+    Speichern nicht möglich. Bitte nicht im privaten Modus öffnen.
+  </div>
+
+  <header>
+    <div>
+      <h1>Krafttraining Progression</h1>
+      <p class="subtitle">1 Aufwärmsatz (nicht notiert) &bull; 2 Arbeitssätze (kg / Wdh.)</p>
+    </div>
+    <div class="header-actions">
+      <button type="button" class="btn-secondary" id="themeToggleBtn">🌙 Dunkelmodus</button>
+      <button type="button" class="btn-secondary" id="backupJsonBtn">Backup speichern (JSON)</button>
+      <button type="button" class="btn-secondary" id="restoreJsonBtn">Backup laden</button>
+      <input type="file" id="restoreFileInput" accept=".json" style="display:none;">
+      <button type="button" class="btn-secondary" id="exportCsvBtn">CSV Export</button>
+    </div>
+  </header>
+
+  <section class="card">
+    <h2>Neues Training eintragen</h2>
+    <form id="workoutForm">
+      <div class="form-grid" id="formGrid"></div>
+      <div class="actions">
+        <button type="submit" class="btn-primary">Training speichern</button>
+        <button type="button" class="btn-secondary" id="fillLastBtn">Letzte Werte übernehmen</button>
+        <span class="toast" id="toastMsg">Gespeichert!</span>
+      </div>
+    </form>
+  </section>
+
+  <section class="card">
+    <h2>Fortschritts-Diagramm</h2>
+    <div class="chart-controls">
+      <label for="exerciseSelect" style="font-weight:600; font-size:0.9rem;">Übung:</label>
+      <select id="exerciseSelect"></select>
+      <div class="legend">
+        <div class="legend-item"><span class="dot" id="legendKgDot" style="background:#2563eb;"></span> Gewicht (kg)</div>
+        <div class="legend-item"><span class="dot" id="legendRepDot" style="background:#16a34a;"></span> Wiederholungen</div>
+      </div>
+    </div>
+    <canvas id="progressChart"></canvas>
+  </section>
+
+  <section class="card">
+    <h2>Trainings-Tabelle</h2>
+    <div class="table-wrapper">
+      <table>
+        <thead>
+          <tr id="tableHeader"></tr>
+        </thead>
+        <tbody id="tableBody"></tbody>
+      </table>
+    </div>
+  </section>
+</div>
+
+<script>
+(function() {
+  const STORAGE_KEY = "krafttraining_tracker_v1";
+  const THEME_KEY = "krafttraining_tracker_theme";
+  const EXERCISES = [
+    { id: "beinstrecker", label: "Beinstrecker" },
+    { id: "beinbeuger", label: "Beinbeuger" },
+    { id: "latzug", label: "Latzug" },
+    { id: "brustpresse", label: "Brustpresse" },
+    { id: "bauchmuskeln", label: "Bauchmuskeln" },
+    { id: "schulterpresse", label: "Schulterpresse" },
+    { id: "bizeps", label: "Bizeps" }
+  ];
+
+  let entries = [];
+  let isDark = false;
+  let storageAvailable = true;
+
+  function safeGetStorage(key) {
+    try {
+      return window.localStorage.getItem(key);
+    } catch (e) {
+      storageAvailable = false;
+      return null;
+    }
+  }
+
+  function safeSetStorage(key, val) {
+    try {
+      window.localStorage.setItem(key, val);
+    } catch (e) {
+      storageAvailable = false;
+    }
+  }
+
+  function applyTheme(dark) {
+    isDark = !!dark;
+    if (isDark) {
+      document.documentElement.classList.add("dark");
+      document.body.classList.add("dark");
+    } else {
+      document.documentElement.classList.remove("dark");
+      document.body.classList.remove("dark");
+    }
+    const btn = document.getElementById("themeToggleBtn");
+    if (btn) {
+      btn.textContent = isDark ? "☀️ Hellmodus" : "🌙 Dunkelmodus";
+    }
+    const kgDot = document.getElementById("legendKgDot");
+    const repDot = document.getElementById("legendRepDot");
+    if (kgDot) kgDot.style.background = isDark ? "#60a5fa" : "#2563eb";
+    if (repDot) repDot.style.background = isDark ? "#4ade80" : "#16a34a";
+  }
+
+  function initTheme() {
+    const saved = safeGetStorage(THEME_KEY);
+    if (saved === "dark") {
+      applyTheme(true);
+    } else if (saved === "light") {
+      applyTheme(false);
+    } else {
+      const prefersDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+      applyTheme(prefersDark);
+    }
+  }
+
+  document.getElementById("themeToggleBtn").addEventListener("click", function() {
+    applyTheme(!isDark);
+    safeSetStorage(THEME_KEY, isDark ? "dark" : "light");
+    drawChart();
+  });
+
+  function loadEntries() {
+    const raw = safeGetStorage(STORAGE_KEY);
+    if (raw) {
+      try {
+        entries = JSON.parse(raw);
+      } catch (e) {
+        entries = [];
+      }
+    }
+    if (!Array.isArray(entries)) entries = [];
+  }
+
+  const $ = id => document.getElementById(id);
+  const FIELDS = ["kg1", "reps1", "kg2", "reps2"];
+
+  function saveEntries() {
+    entries.sort((a, b) => a.date.localeCompare(b.date));
+    safeSetStorage(STORAGE_KEY, JSON.stringify(entries));
+    if (!storageAvailable) $("storageWarning").style.display = "block";
+  }
+
+  function today() {
+    const d = new Date();
+    d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
+    return d.toISOString().slice(0, 10);
+  }
+
+  const niceDate = s => s.split("-").reverse().join(".");
+  const num = v => v === "" || v == null ? "–" : String(v).replace(".", ",");
+
+  function toast(text) {
+    const t = $("toastMsg");
+    t.textContent = text;
+    t.classList.add("show");
+    setTimeout(() => t.classList.remove("show"), 2500);
+  }
+
+  function buildForm() {
+    const field = (ex, key, label) =>
+      `<label class="input-group"><span>${label}</span><input type="number" min="0" step="any" inputmode="decimal" id="${ex}_${key}"></label>`;
+    $("formGrid").innerHTML =
+      `<div class="exercise-box"><label class="title" for="dateInput">Datum</label><input type="date" id="dateInput" required style="width:100%;padding:8px;border:1px solid var(--border);border-radius:6px;background:var(--input-bg);color:var(--text)"></div>` +
+      EXERCISES.map(e => `<div class="exercise-box"><label class="title">${e.label}</label>
+        <div class="inputs-row">${field(e.id, "kg1", "S1 kg")}${field(e.id, "reps1", "S1 Wdh.")}</div>
+        <div class="inputs-row" style="margin-top:6px">${field(e.id, "kg2", "S2 kg")}${field(e.id, "reps2", "S2 Wdh.")}</div></div>`).join("");
+    $("dateInput").value = today();
+    $("exerciseSelect").innerHTML = EXERCISES.map(e => `<option value="${e.id}">${e.label}</option>`).join("");
+  }
+
+  function renderTable() {
+    $("tableHeader").innerHTML = "<th>Datum</th>" + EXERCISES.map(e => `<th>${e.label}</th>`).join("") + "<th></th>";
+    const body = $("tableBody");
+    body.innerHTML = "";
+    if (!entries.length) {
+      body.innerHTML = `<tr><td class="empty-state" colspan="${EXERCISES.length + 2}">Noch kein Training gespeichert.</td></tr>`;
+      return;
+    }
+    entries.slice().reverse().forEach(entry => {
+      const tr = document.createElement("tr");
+      const cell = text => {
+        const td = document.createElement("td");
+        td.textContent = text;
+        td.style.whiteSpace = "pre";
+        tr.appendChild(td);
+        return td;
+      };
+      cell(niceDate(entry.date));
+      EXERCISES.forEach(e => {
+        const d = entry.data[e.id];
+        cell(d ? [1, 2].filter(n => d["kg" + n] !== "" || d["reps" + n] !== "")
+          .map(n => `${num(d["kg" + n])} kg × ${num(d["reps" + n])}`).join("\n") : "–");
+      });
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "btn-danger";
+      btn.textContent = "Löschen";
+      btn.onclick = () => {
+        if (!confirm("Training vom " + niceDate(entry.date) + " löschen?")) return;
+        entries = entries.filter(x => x !== entry);
+        saveEntries(); refresh();
+      };
+      cell("").appendChild(btn);
+      body.appendChild(tr);
+    });
+  }
+
+  function drawChart() {
+    const canvas = $("progressChart");
+    const w = canvas.clientWidth, h = 280, dpr = window.devicePixelRatio || 1;
+    canvas.width = w * dpr; canvas.height = h * dpr;
+    const c = canvas.getContext("2d");
+    c.scale(dpr, dpr);
+    const css = getComputedStyle(document.body);
+    const color = n => css.getPropertyValue(n).trim();
+    c.font = "12px system-ui";
+
+    const id = $("exerciseSelect").value;
+    const best = (d, key) => {
+      const v = [d[key + "1"], d[key + "2"]].filter(x => x !== "" && x != null).map(Number);
+      return v.length ? Math.max(...v) : null;
+    };
+    const points = entries.filter(e => e.data[id])
+      .map(e => ({ date: e.date, kg: best(e.data[id], "kg"), reps: best(e.data[id], "reps") }));
+    if (!points.length) {
+      c.fillStyle = color("--muted"); c.textAlign = "center";
+      c.fillText("Noch keine Daten für diese Übung.", w / 2, h / 2);
+      return;
+    }
+    const L = 36, R = 30, T = 16, B = 28;
+    const maxKg = Math.ceil(Math.max(10, ...points.map(p => p.kg || 0)) * 1.1);
+    const maxReps = Math.ceil(Math.max(10, ...points.map(p => p.reps || 0)) * 1.2);
+    const x = i => points.length === 1 ? (L + w - R) / 2 : L + i * (w - L - R) / (points.length - 1);
+
+    for (let i = 0; i <= 4; i++) {
+      const y = T + (h - T - B) * (1 - i / 4);
+      c.strokeStyle = color("--grid-line");
+      c.beginPath(); c.moveTo(L, y); c.lineTo(w - R, y); c.stroke();
+      c.fillStyle = color("--muted");
+      c.textAlign = "right"; c.fillText(Math.round(maxKg * i / 4), L - 6, y + 4);
+      c.textAlign = "left"; c.fillText(Math.round(maxReps * i / 4), w - R + 6, y + 4);
+    }
+    [["kg", maxKg, color("--primary")], ["reps", maxReps, color("--success")]].forEach(([key, max, col]) => {
+      c.strokeStyle = c.fillStyle = col; c.lineWidth = 2;
+      const pts = points.map((p, i) => p[key] === null ? null : [x(i), T + (h - T - B) * (1 - p[key] / max)]).filter(Boolean);
+      c.beginPath();
+      pts.forEach((p, i) => i ? c.lineTo(...p) : c.moveTo(...p));
+      c.stroke();
+      pts.forEach(p => { c.beginPath(); c.arc(p[0], p[1], 4, 0, 2 * Math.PI); c.fill(); });
+    });
+    c.fillStyle = color("--muted"); c.textAlign = "center";
+    const every = Math.ceil(points.length / Math.max(1, Math.floor((w - L - R) / 55)));
+    points.forEach((p, i) => { if (i % every === 0) c.fillText(niceDate(p.date).slice(0, 6), x(i), h - 8); });
+  }
+
+  function refresh() { renderTable(); drawChart(); }
+
+  $("workoutForm").addEventListener("submit", ev => {
+    ev.preventDefault();
+    const date = $("dateInput").value;
+    const data = {};
+    EXERCISES.forEach(e => {
+      const values = {};
+      FIELDS.forEach(f => values[f] = $(e.id + "_" + f).value);
+      if (FIELDS.some(f => values[f] !== "")) data[e.id] = values;
+    });
+    if (!Object.keys(data).length) return alert("Bitte mindestens einen Wert eintragen.");
+    const existing = entries.find(e => e.date === date);
+    if (existing) Object.assign(existing.data, data);
+    else entries.push({ date, data });
+    saveEntries(); refresh();
+    $("workoutForm").reset();
+    $("dateInput").value = today();
+    toast("Gespeichert!");
+  });
+
+  $("fillLastBtn").addEventListener("click", () => {
+    let found = false;
+    EXERCISES.forEach(e => {
+      const last = entries.slice().reverse().find(x => x.data[e.id]);
+      if (!last) return;
+      found = true;
+      FIELDS.forEach(f => $(e.id + "_" + f).value = last.data[e.id][f]);
+    });
+    toast(found ? "Werte übernommen" : "Noch keine Werte vorhanden");
+  });
+
+  function download(name, content, type) {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([content], { type }));
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  }
+
+  $("backupJsonBtn").onclick = () =>
+    download(`training-backup-${today()}.json`, JSON.stringify(entries, null, 2), "application/json");
+
+  $("restoreJsonBtn").onclick = () => $("restoreFileInput").click();
+
+  $("restoreFileInput").onchange = ev => {
+    const file = ev.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const loaded = JSON.parse(reader.result);
+        const valid = Array.isArray(loaded) && loaded.every(e => e && /^\d{4}-\d{2}-\d{2}$/.test(e.date) && e.data && typeof e.data === "object");
+        if (!valid) throw new Error();
+        if (entries.length && !confirm("Vorhandene Daten durch das Backup ersetzen?")) return;
+        entries = loaded;
+        saveEntries(); refresh();
+      } catch (e) {
+        alert("Diese Datei ist kein gültiges Backup.");
+      }
+    };
+    reader.readAsText(file);
+    ev.target.value = "";
+  };
+
+  $("exportCsvBtn").onclick = () => {
+    const rows = [["Datum", "Übung", "Satz 1 kg", "Satz 1 Wdh", "Satz 2 kg", "Satz 2 Wdh"]];
+    entries.forEach(entry => EXERCISES.forEach(e => {
+      const d = entry.data[e.id];
+      if (d) rows.push([niceDate(entry.date), e.label, ...FIELDS.map(f => String(d[f] ?? "").replace(".", ","))]);
+    }));
+    download("training.csv", "\ufeff" + rows.map(r => r.join(";")).join("\r\n"), "text/csv;charset=utf-8");
+  };
+
+  $("exerciseSelect").onchange = drawChart;
+  window.addEventListener("resize", drawChart);
+
+  initTheme();
+  loadEntries();
+  buildForm();
+  refresh();
+  if (!storageAvailable) $("storageWarning").style.display = "block";
+})();
+</script>
+<script>
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");
+if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
+</script>
+</body>
+</html>
