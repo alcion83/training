@@ -279,7 +279,7 @@
   <header>
     <div>
       <h1>Krafttraining Progression</h1>
-      <p class="subtitle">1 Aufwärmsatz (nicht notiert) &bull; 2 Arbeitssätze (kg / Wdh.)</p>
+      <p class="subtitle">Übung abhaken, bei Bedarf Werte ändern, speichern</p>
     </div>
     <div class="header-actions">
       <button type="button" class="btn-secondary" id="themeToggleBtn">🌙 Dunkelmodus</button>
@@ -296,7 +296,6 @@
       <div class="form-grid" id="formGrid"></div>
       <div class="actions">
         <button type="submit" class="btn-primary">Training speichern</button>
-        <button type="button" class="btn-secondary" id="fillLastBtn">Letzte Werte übernehmen</button>
         <span class="toast" id="toastMsg">Gespeichert!</span>
       </div>
     </form>
@@ -307,10 +306,7 @@
     <div class="chart-controls">
       <label for="exerciseSelect" style="font-weight:600; font-size:0.9rem;">Übung:</label>
       <select id="exerciseSelect"></select>
-      <div class="legend">
-        <div class="legend-item"><span class="dot" id="legendKgDot" style="background:#2563eb;"></span> Gewicht (kg)</div>
-        <div class="legend-item"><span class="dot" id="legendRepDot" style="background:#16a34a;"></span> Wiederholungen</div>
-      </div>
+      <div class="legend">Kraftwert aus kg und Wiederholungen</div>
     </div>
     <canvas id="progressChart"></canvas>
   </section>
@@ -437,14 +433,31 @@
     setTimeout(() => t.classList.remove("show"), 2500);
   }
 
+  // bester Satz eines Eintrags (auch alte Einträge mit zwei Sätzen)
+  function bestSet(d) {
+    const sets = [1, 2].map(n => ({ kg: d["kg" + n], reps: d["reps" + n] })).filter(x => x.kg !== "" || x.reps !== "");
+    sets.sort((a, b) => Number(b.kg) - Number(a.kg) || Number(b.reps) - Number(a.reps));
+    return sets[0] || { kg: "", reps: "" };
+  }
+
+  function prefill() {
+    EXERCISES.forEach(e => {
+      const last = entries.slice().reverse().find(x => x.data[e.id]);
+      const v = last ? bestSet(last.data[e.id]) : { kg: "", reps: "" };
+      $(e.id + "_kg").value = v.kg;
+      $(e.id + "_reps").value = v.reps;
+      $(e.id + "_done").checked = false;
+    });
+  }
+
   function buildForm() {
     const field = (ex, key, label) =>
       `<label class="input-group"><span>${label}</span><input type="number" min="0" step="any" inputmode="decimal" id="${ex}_${key}"></label>`;
     $("formGrid").innerHTML =
       `<div class="exercise-box"><label class="title" for="dateInput">Datum</label><input type="date" id="dateInput" required style="width:100%;padding:8px;border:1px solid var(--border);border-radius:6px;background:var(--input-bg);color:var(--text)"></div>` +
-      EXERCISES.map(e => `<div class="exercise-box"><label class="title">${e.label}</label>
-        <div class="inputs-row">${field(e.id, "kg1", "S1 kg")}${field(e.id, "reps1", "S1 Wdh.")}</div>
-        <div class="inputs-row" style="margin-top:6px">${field(e.id, "kg2", "S2 kg")}${field(e.id, "reps2", "S2 Wdh.")}</div></div>`).join("");
+      EXERCISES.map(e => `<div class="exercise-box"><label class="title"><input type="checkbox" id="${e.id}_done" style="width:20px;height:20px;vertical-align:middle;margin-right:8px">${e.label}</label>
+        <div class="inputs-row">${field(e.id, "kg", "kg")}${field(e.id, "reps", "Wdh.")}</div></div>`).join("");
+    EXERCISES.forEach(e => ["kg", "reps"].forEach(k => $(e.id + "_" + k).addEventListener("input", () => $(e.id + "_done").checked = true)));
     $("dateInput").value = today();
     $("exerciseSelect").innerHTML = EXERCISES.map(e => `<option value="${e.id}">${e.label}</option>`).join("");
   }
@@ -497,38 +510,33 @@
     c.font = "12px system-ui";
 
     const id = $("exerciseSelect").value;
-    const best = (d, key) => {
-      const v = [d[key + "1"], d[key + "2"]].filter(x => x !== "" && x != null).map(Number);
-      return v.length ? Math.max(...v) : null;
-    };
-    const points = entries.filter(e => e.data[id])
-      .map(e => ({ date: e.date, kg: best(e.data[id], "kg"), reps: best(e.data[id], "reps") }));
+    const all = entries.filter(e => e.data[id]).map(e => ({ date: e.date, ...bestSet(e.data[id]) }));
+    const weighted = all.some(p => Number(p.kg) > 0);
+    // Kraftwert nach Epley: mehr Wiederholungen heben den Wert leicht an
+    const points = all.filter(p => p.reps !== "" && (!weighted || Number(p.kg) > 0))
+      .map(p => ({ date: p.date, v: weighted ? p.kg * (1 + p.reps / 30) : Number(p.reps) }));
     if (!points.length) {
       c.fillStyle = color("--muted"); c.textAlign = "center";
       c.fillText("Noch keine Daten für diese Übung.", w / 2, h / 2);
       return;
     }
-    const L = 36, R = 30, T = 16, B = 28;
-    const maxKg = Math.ceil(Math.max(10, ...points.map(p => p.kg || 0)) * 1.1);
-    const maxReps = Math.ceil(Math.max(10, ...points.map(p => p.reps || 0)) * 1.2);
+    const L = 40, R = 16, T = 16, B = 28;
+    const values = points.map(p => p.v);
+    const pad = Math.max(2, (Math.max(...values) - Math.min(...values)) * 0.2);
+    const lo = Math.max(0, Math.min(...values) - pad), hi = Math.max(...values) + pad;
     const x = i => points.length === 1 ? (L + w - R) / 2 : L + i * (w - L - R) / (points.length - 1);
-
+    const y = v => T + (h - T - B) * (1 - (v - lo) / (hi - lo));
     for (let i = 0; i <= 4; i++) {
-      const y = T + (h - T - B) * (1 - i / 4);
+      const v = lo + (hi - lo) * i / 4;
       c.strokeStyle = color("--grid-line");
-      c.beginPath(); c.moveTo(L, y); c.lineTo(w - R, y); c.stroke();
-      c.fillStyle = color("--muted");
-      c.textAlign = "right"; c.fillText(Math.round(maxKg * i / 4), L - 6, y + 4);
-      c.textAlign = "left"; c.fillText(Math.round(maxReps * i / 4), w - R + 6, y + 4);
+      c.beginPath(); c.moveTo(L, y(v)); c.lineTo(w - R, y(v)); c.stroke();
+      c.fillStyle = color("--muted"); c.textAlign = "right"; c.fillText(Math.round(v), L - 6, y(v) + 4);
     }
-    [["kg", maxKg, color("--primary")], ["reps", maxReps, color("--success")]].forEach(([key, max, col]) => {
-      c.strokeStyle = c.fillStyle = col; c.lineWidth = 2;
-      const pts = points.map((p, i) => p[key] === null ? null : [x(i), T + (h - T - B) * (1 - p[key] / max)]).filter(Boolean);
-      c.beginPath();
-      pts.forEach((p, i) => i ? c.lineTo(...p) : c.moveTo(...p));
-      c.stroke();
-      pts.forEach(p => { c.beginPath(); c.arc(p[0], p[1], 4, 0, 2 * Math.PI); c.fill(); });
-    });
+    c.strokeStyle = c.fillStyle = color("--primary"); c.lineWidth = 2;
+    c.beginPath();
+    points.forEach((p, i) => i ? c.lineTo(x(i), y(p.v)) : c.moveTo(x(i), y(p.v)));
+    c.stroke();
+    points.forEach((p, i) => { c.beginPath(); c.arc(x(i), y(p.v), 4, 0, 2 * Math.PI); c.fill(); });
     c.fillStyle = color("--muted"); c.textAlign = "center";
     const every = Math.ceil(points.length / Math.max(1, Math.floor((w - L - R) / 55)));
     points.forEach((p, i) => { if (i % every === 0) c.fillText(niceDate(p.date).slice(0, 6), x(i), h - 8); });
@@ -541,29 +549,17 @@
     const date = $("dateInput").value;
     const data = {};
     EXERCISES.forEach(e => {
-      const values = {};
-      FIELDS.forEach(f => values[f] = $(e.id + "_" + f).value);
-      if (FIELDS.some(f => values[f] !== "")) data[e.id] = values;
+      const kg = $(e.id + "_kg").value, reps = $(e.id + "_reps").value;
+      if ($(e.id + "_done").checked && (kg !== "" || reps !== "")) data[e.id] = { kg1: kg, reps1: reps, kg2: "", reps2: "" };
     });
-    if (!Object.keys(data).length) return alert("Bitte mindestens einen Wert eintragen.");
+    if (!Object.keys(data).length) return alert("Bitte mindestens eine Übung abhaken.");
     const existing = entries.find(e => e.date === date);
     if (existing) Object.assign(existing.data, data);
     else entries.push({ date, data });
     saveEntries(); refresh();
-    $("workoutForm").reset();
     $("dateInput").value = today();
+    prefill();
     toast("Gespeichert!");
-  });
-
-  $("fillLastBtn").addEventListener("click", () => {
-    let found = false;
-    EXERCISES.forEach(e => {
-      const last = entries.slice().reverse().find(x => x.data[e.id]);
-      if (!last) return;
-      found = true;
-      FIELDS.forEach(f => $(e.id + "_" + f).value = last.data[e.id][f]);
-    });
-    toast(found ? "Werte übernommen" : "Noch keine Werte vorhanden");
   });
 
   function download(name, content, type) {
@@ -592,7 +588,7 @@
         if (!valid) throw new Error();
         if (entries.length && !confirm("Vorhandene Daten durch das Backup ersetzen?")) return;
         entries = loaded;
-        saveEntries(); refresh();
+        saveEntries(); refresh(); prefill();
       } catch (e) {
         alert("Diese Datei ist kein gültiges Backup.");
       }
@@ -616,6 +612,7 @@
   initTheme();
   loadEntries();
   buildForm();
+  prefill();
   refresh();
   if (!storageAvailable) $("storageWarning").style.display = "block";
 })();
